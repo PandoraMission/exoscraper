@@ -34,6 +34,7 @@ class System(object):
         ra: Union[u.Quantity, None] = None,
         dec: Union[u.Quantity, None] = None,
         coord: Union[SkyCoord, None] = None,
+        epoch: Union[float, None] = None,
         logg: Union[u.Quantity, None] = None,
         teff: Union[u.Quantity, None] = None,
         bmag: Union[u.Quantity, None] = None,
@@ -53,12 +54,14 @@ class System(object):
         self.teff = teff
         self.logg = logg
         self.coord = coord
+        self.epoch = epoch
         self.offline = offline
 
         # Processing RA and Dec input
         if self.ra is None and self.dec is None:
             if coord is None:
                 self.coord = SkyCoord.from_name(name)
+                self.epoch = 2000.0
             self.ra, self.dec = u.Quantity(self.coord.ra, u.deg), u.Quantity(
                 self.coord.dec, u.deg
             )
@@ -66,7 +69,7 @@ class System(object):
         # Fetching Gaia DR3 values
         if self.offline:
             self.sky_cat = get_offline_star_catalog(
-                self.ra, self.dec, limit=1, time=time
+                self.ra, self.dec, limit=1, time=time, input_epoch=self.epoch
             )
         else:
             self.sky_cat = get_sky_catalog(self.ra, self.dec, limit=1, time=time)
@@ -134,29 +137,42 @@ class System(object):
         return self.stars[index]
 
     @staticmethod
-    def from_gaia(coord: Union[str, SkyCoord], time=Time.now(), offline=True):
+    def from_gaia(
+        coord: Union[str, SkyCoord], time=Time.now(), offline=True, epoch=2000.0
+    ):
         name = None
         if isinstance(coord, str):
             name = coord
             coord = SkyCoord.from_name(coord)
+            epoch = 2000.0
         elif not isinstance(coord, SkyCoord):
             raise ValueError("`coord` must be a `SkyCoord` or a name string.")
         if offline:
             handle_gaiaoffline_files()
-            cat = get_offline_star_catalog(coord.ra, coord.dec, time=time)
+            cat = get_offline_star_catalog(
+                coord.ra, coord.dec, time=time, input_epoch=epoch
+            )
+            epoch = 2016.0
         else:
             try:
                 cat = get_sky_catalog(
                     coord.ra, coord.dec, radius=5 * u.arcsecond, limit=1, time=time
                 )
+                epoch = 2000.0
             except TimeoutError:
                 print("TimeoutError: Trying gaiaoffline query")
                 handle_gaiaoffline_files()
-                cat = get_offline_star_catalog(coord.ra, coord.dec, time=time)
+                cat = get_offline_star_catalog(
+                    coord.ra, coord.dec, time=time, input_epoch=epoch
+                )
+                epoch = 2016.0
             except requests.exceptions.HTTPError as http_err:
                 print(f"HTTP error occurred: {http_err}. Trying offline query.")
                 handle_gaiaoffline_files()
-                cat = get_offline_star_catalog(coord.ra, coord.dec, time=time)
+                cat = get_offline_star_catalog(
+                    coord.ra, coord.dec, time=time, input_epoch=epoch
+                )
+                epoch = 2016.0
         if name is None:
             name = cat["source_id"][0]
         return System(
@@ -168,6 +184,7 @@ class System(object):
             bmag=cat["bmag"][0],
             jmag=cat["jmag"][0],
             coord=cat["coords"][0],
+            epoch=epoch,
             time=time,
         )
 
