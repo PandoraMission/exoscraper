@@ -360,11 +360,11 @@ def get_offline_star_catalog(
     cat_prop["input_epoch_separation_arcsec"] = separations.arcsec
 
     # Filter by search radius at propagated epoch
-    mask = cat_prop["input_epoch_separation_arcsec"] <= 5.0
+    mask = cat_prop["input_epoch_separation_arcsec"] <= 10.0
     matches = cat_prop[mask]
 
     if len(matches) == 0:
-        print(f"No stars found within {5.0} arcsec at epoch {input_epoch}")
+        print(f"No stars found within {10.0} arcsec at epoch {input_epoch}")
         return None
 
     # Find the nearest match
